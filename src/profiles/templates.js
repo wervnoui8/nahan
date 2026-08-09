@@ -1,32 +1,11 @@
 import { sysConfig } from "../core/state.js";
+import { SINGBOX_TEMPLATE, V_TEMPLATE } from "../core/assets.js";
 
 export let clashTemplate = null;
 
-export let singboxTemplate = null;
+export let singboxTemplate = SINGBOX_TEMPLATE;
 
-export let VTemplate = null;
-
-export async function fetchTemplates(env) {
-    const repo = sysConfig.githubRepo || "itsyebekhe/nahan";
-    if (!clashTemplate) {
-        try {
-            let res = await fetch(`https://raw.githubusercontent.com/${repo}/main/clash.yml`);
-            if (res.ok) clashTemplate = await res.text();
-        } catch(e) {}
-    }
-    if (!singboxTemplate) {
-        try {
-            let res = await fetch(`https://raw.githubusercontent.com/${repo}/main/singbox.json`);
-            if (res.ok) singboxTemplate = await res.json();
-        } catch(e) {}
-    }
-    if (!VTemplate) {
-        try {
-            let res = await fetch(`https://raw.githubusercontent.com/${repo}/main/v.json`);
-            if (res.ok) VTemplate = await res.json();
-        } catch(e) {}
-    }
-}
+export let VTemplate = V_TEMPLATE;
 
 export function getCustomRouting() {
     let cr = sysConfig.customRouting || "";

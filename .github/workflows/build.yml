@@ -30,13 +30,6 @@ jobs:
       - name: Check built artifact parses
         run: node --check _worker.js
 
-      - name: Verify committed _worker.js matches build output
-        run: |
-          if ! git diff --exit-code -- _worker.js; then
-            echo "::error::Committed _worker.js is out of date. Run 'npm run build' and commit the result."
-            exit 1
-          fi
-
       - name: Upload built artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

@@ -6,7 +6,7 @@
 
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-F38020?style=for-the-badge&logo=Cloudflare&logoColor=white)](https://workers.cloudflare.com/)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](./LICENSE)
-[![JavaScript](https://img.shields.io/badge/JavaScript-100%25-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](https://github.com/itsyebekhe/nahan/blob/main/_worker.js)
+[![JavaScript](https://img.shields.io/badge/JavaScript-100%25-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](https://github.com/itsyebekhe/nahan/releases/latest/download/_worker.js)
 
 > 🇮🇷 [نسخه فارسی / Persian Version](./README_FA.md)
 
@@ -101,7 +101,7 @@ Or follow the manual steps below.
 
 1. Go to **Workers & Pages** → **Create application** → **Create Worker**.
 2. Name it (e.g. `nahan-core`) and click **Deploy**.
-3. Click **Edit code**, delete the placeholder, and paste the full content of [`_worker.js`](https://github.com/itsyebekhe/nahan/blob/main/_worker.js).
+3. Click **Edit code**, delete the placeholder, and paste the full content of [`_worker.js`](https://github.com/itsyebekhe/nahan/releases/latest/download/_worker.js).
 4. Click **Save and Deploy**.
 
 ### Step 3: Bind the D1 Database

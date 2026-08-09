@@ -4765,17 +4765,6 @@ function buildPortCheckboxes(wrapId, selectedPorts) {
                       }
 
                       if (!changelogText) {
-                          try {
-                              const resFile = await fetch('https://raw.githubusercontent.com/' + repo + '/main/CHANGELOG.md');
-                              if (resFile.ok) {
-                                  changelogText = await resFile.text();
-                              }
-                          } catch(e) {}
-                      }
-
-                      if (changelogText) {
-                          changelogContent.innerHTML = parseMarkdown(changelogText);
-                      } else {
                           changelogContent.innerHTML = lang === 'fa'
                               ? '<div class="space-y-2">' +
                                 '<p class="font-bold">✨ اضافه شده:</p>' +

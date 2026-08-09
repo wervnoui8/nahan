@@ -8,7 +8,7 @@
 
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-F38020?style=for-the-badge&logo=Cloudflare&logoColor=white)](https://workers.cloudflare.com/)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](./LICENSE)
-[![JavaScript](https://img.shields.io/badge/JavaScript-100%25-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](https://github.com/itsyebekhe/nahan/blob/main/_worker.js)
+[![JavaScript](https://img.shields.io/badge/JavaScript-100%25-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](https://github.com/itsyebekhe/nahan/releases/latest/download/_worker.js)
 
 > 🌐 [English Version / نسخه انگلیسی](./README.md)
 
@@ -100,7 +100,7 @@
 
 1. به **Workers & Pages** → **Create application** → **Create Worker** بروید.
 2. نامی بگذارید (مثلاً `nahan-core`) و Deploy کنید.
-3. **Edit code** را باز کنید، کد placeholder را پاک کنید و محتوای کامل [`_worker.js`](https://github.com/itsyebekhe/nahan/blob/main/_worker.js) را پیست کنید.
+3. **Edit code** را باز کنید، کد placeholder را پاک کنید و محتوای کامل [`_worker.js`](https://github.com/itsyebekhe/nahan/releases/latest/download/_worker.js) را پیست کنید.
 4. **Save and Deploy** بزنید.
 
 ### گام ۳: اتصال دیتابیس D1

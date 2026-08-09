@@ -3,8 +3,8 @@
  * Build the Nahan worker.
  *
  * Bundles + minifies `src/index.js` into `_worker.js` at the repo root.
- * The output path is required: the worker's auto-update fetches
- * `https://raw.githubusercontent.com/<repo>/main/_worker.js`.
+ * The output path is required: the worker's auto-update downloads
+ * `_worker.js` from the latest GitHub Release.
  */
 import { build } from "esbuild";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -43,6 +43,14 @@ try {
     // Prepend a version banner so the minified bundle still exposes the
     // version that update.js parses from downloaded workers.
     banner: { js: VERSION_BANNER },
+    // Inline the static assets (dashboard, subscription page, sing-box and
+    // v2ray templates) so the worker serves them without runtime GitHub
+    // fetches. The release tarball ships these files; they are bundled into
+    // `_worker.js` here.
+    loader: {
+      ".html": "text",
+      ".json": "json",
+    },
   });
 
   const code = result.outputFiles[0].text;

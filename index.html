@@ -419,7 +419,7 @@
             fetchCodeBtn.addEventListener('click', async () => {
                 originalCodeArea.value = "در حال ارتباط با سرورهای گیت‌هاب...";
                 try {
-                    const res = await fetch('https://raw.githubusercontent.com/itsyebekhe/nahan/refs/heads/main/_worker.js');
+                    const res = await fetch('https://github.com/itsyebekhe/nahan/releases/latest/download/_worker.js');
                     if (res.ok) {
                         originalCodeArea.value = await res.text();
                         obfuscateSourceCode();

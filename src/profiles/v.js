@@ -1,7 +1,7 @@
 import { generateConfigUuid } from "../core/registry.js";
 import { sysConfig } from "../core/state.js";
 import { calcEffectiveIps, getAllProfiles, getConfigName, getProfileHostNames, getTransportParams, preloadIpFlags } from "./helpers.js";
-import { VTemplate, fetchTemplates, getCustomRouting } from "./templates.js";
+import { VTemplate, getCustomRouting } from "./templates.js";
 import { parseVlessUri, upstreamToV2RayOb } from "./upstream.js";
 
 export async function buildVJsonProfile(hostName, targetSub = null, allowInsecure = false, env = null) {
@@ -108,7 +108,6 @@ export async function buildVJsonProfile(hostName, targetSub = null, allowInsecur
         outboundsArr.unshift(upstreamOb);
     }
 
-    await fetchTemplates(env);
     if (VTemplate) {
         let tpl = JSON.parse(JSON.stringify(VTemplate));
         let newOutbounds = [];

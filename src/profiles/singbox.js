@@ -2,7 +2,7 @@ import { generateConfigUuid, registerConfigEntry } from "../core/registry.js";
 import { sysConfig } from "../core/state.js";
 import { k_obds, k_tr_mode, k_vl_mode } from "./clash.js";
 import { calcEffectiveIps, getAllProfiles, getCleanIpsWithNames, getConfigName, getEffectivePips, getFakeConfigNames, getGeoInfo, getProfileHostNames, getTransportParams, preloadIpFlags } from "./helpers.js";
-import { fetchTemplates, singboxTemplate } from "./templates.js";
+import { singboxTemplate } from "./templates.js";
 import { parseVlessUri, upstreamToSingboxOb } from "./upstream.js";
 
 export async function buildSingBoxJsonProfile(hostName, targetSub = null, allowInsecure = false, env = null) {
@@ -386,7 +386,6 @@ export async function buildSingBoxJsonProfile(hostName, targetSub = null, allowI
         outboundsArr.unshift(upstreamOb);
     }
     
-    await fetchTemplates(env);
     if (singboxTemplate) {
         let tpl = JSON.parse(JSON.stringify(singboxTemplate));
         let newOutbounds = [];

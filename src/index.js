@@ -7,7 +7,9 @@ import { handleConfigSync, handleSyncPanel } from "./api/sync.js";
 import { handleUpdateApi } from "./api/update.js";
 import { handleUsersApi } from "./api/users.js";
 import { deployWorkerToCloudflare } from "./core/cf.js";
+import { DASHBOARD_HTML, SUBSCRIPTION_HTML } from "./core/assets.js";
 import { CURRENT_VERSION, getGamma } from "./core/constants.js";
+import { fetchLatestRelease } from "./core/releases.js";
 import { activeDeviceId, configRegistry, isolateStartTime, loadSysConfig, setActiveDeviceId, setIsolateStartTime, sysConfig, sysUsageCache } from "./core/state.js";
 import { cmpVersions, obfuscateCode, safeBtoa, trojanHashCache } from "./core/utils.js";
 import { buildClashJsonProfile } from "./profiles/clash.js";
@@ -80,22 +82,16 @@ export default {
 
             if (!isTelemetryStream) {
                 if (reqPath === routes.dash) {
-                    const dashboardUrl = env.DASHBOARD_URL || 'https://raw.githubusercontent.com/itsyebekhe/nahan/main/dashboard.html';
-                    try {
-                        const resp = await fetch(dashboardUrl);
-                        let html = await resp.text();
-                        html = html.replace(/__CURRENT_VERSION__/g, CURRENT_VERSION);
-                        if (env.IOT_DB !== undefined) {
-                            html = html.replace('__HAS_DB_WARNING__', '');
-                        } else {
-                            html = html.replace('__HAS_DB_WARNING__', '<div class="mb-5 p-4 rounded-2xl flex items-start gap-3" style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);"><span style="color:#f87171;">&#9888;&#65039;</span><span class="text-sm" style="color:#fca5a5;" data-i18n="missing_db">Database not connected. Settings won\'t be saved.</span></div>');
-                        }
-                        return new Response(html, {
-                            headers: { "Content-Type": "text/html;charset=utf-8" },
-                        });
-                    } catch (e) {
-                        return new Response('Failed to load dashboard', { status: 502 });
+                    let html = DASHBOARD_HTML;
+                    html = html.replace(/__CURRENT_VERSION__/g, CURRENT_VERSION);
+                    if (env.IOT_DB !== undefined) {
+                        html = html.replace('__HAS_DB_WARNING__', '');
+                    } else {
+                        html = html.replace('__HAS_DB_WARNING__', '<div class="mb-5 p-4 rounded-2xl flex items-start gap-3" style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);"><span style="color:#f87171;">&#9888;&#65039;</span><span class="text-sm" style="color:#fca5a5;" data-i18n="missing_db">Database not connected. Settings won\'t be saved.</span></div>');
                     }
+                    return new Response(html, {
+                        headers: { "Content-Type": "text/html;charset=utf-8" },
+                    });
                 }
                 if (reqPath === routes.auth) {
                     if (request.method !== "POST")
@@ -217,11 +213,8 @@ export default {
 
                     if (isRealBrowser && !isCustomUaAllowed) {
                         if (isValidUser) {
-                            const subscriptionUrl = env.SUBSCRIPTION_URL || 'https://raw.githubusercontent.com/itsyebekhe/nahan/main/subscription.html';
-                            try {
-                                const resp = await fetch(subscriptionUrl);
-                                let html = await resp.text();
-                                // Compute dynamic values
+                            let html = SUBSCRIPTION_HTML;
+                            // Compute dynamic values
                                 const idClean = targetUser.id.replace(/-/g, '').toLowerCase();
                                 const sysU = sysUsageCache?.users?.[idClean] || { reqs: 0, dReqs: 0, lastDay: '' };
                                 const totalReqs = sysU.reqs || 0;
@@ -288,9 +281,6 @@ export default {
                                 html = html.replace(/__TOTAL_PROGRESS__/g, totalProgress);
                                 html = html.replace(/__DAILY_PROGRESS__/g, dailyProgress);
                                 return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
-                            } catch (e) {
-                                return new Response('Failed to load subscription page', { status: 502 });
-                            }
                         } else {
                             return serveMaintenancePage(request, url);
                         }
@@ -523,17 +513,10 @@ export default {
                 const repo = (sysConfig.githubRepo || "itsyebekhe/nahan")
                     .replace(/https?:\/\/github\.com\//, "")
                     .trim();
-                let remoteVer = null;
-                try {
-                    const res = await fetch(`https://raw.githubusercontent.com/${repo}/main/version`);
-                    if (res.ok) {
-                        remoteVer = (await res.text()).trim();
-                    }
-                } catch (e) {}
-                
-                if (remoteVer && cmpVersions(CURRENT_VERSION, remoteVer) < 0) {
+                const rel = await fetchLatestRelease(repo);
+                if (rel && cmpVersions(CURRENT_VERSION, rel.version) < 0) {
                     try {
-                        const res = await fetch(`https://raw.githubusercontent.com/${repo}/main/_worker.js`);
+                        const res = await fetch(rel.downloadUrl, { redirect: "follow" });
                         if (!res.ok) throw new Error(`HTTP ${res.status}`);
                         let latestCode = await res.text();
                         const format = sysConfig.autoUpdateFormat || "normal";
@@ -548,7 +531,7 @@ export default {
                         );
                         const deployResult = await deployRes.json();
                         if (deployResult.success) {
-                            await logActivity(env, "Auto-Update Success", `Auto-updated to v${remoteVer} (${format})`);
+                            await logActivity(env, "Auto-Update Success", `Auto-updated to v${rel.version} (${format})`);
                             if (sysConfig.linkedPanels && Array.isArray(sysConfig.linkedPanels)) {
                                 for (const p of sysConfig.linkedPanels) {
                                     if (p && p.url && p.apiKey) {
@@ -567,6 +550,7 @@ export default {
                                                         key: p.apiKey,
                                                         action: "deploy",
                                                         code: latestCode,
+                                                        version: rel.version,
                                                         force: true
                                                     }),
                                                     signal: AbortSignal.timeout(15000)

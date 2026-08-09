@@ -2,6 +2,7 @@ import { logActivity } from "./logs.js";
 import { extractAuthKey } from "../core/auth.js";
 import { deployWorkerToCloudflare } from "../core/cf.js";
 import { CURRENT_VERSION } from "../core/constants.js";
+import { fetchLatestRelease, fetchLatestWorkerCode } from "../core/releases.js";
 import { sysConfig } from "../core/state.js";
 import { cmpVersions, obfuscateCode } from "../core/utils.js";
 
@@ -48,47 +49,56 @@ export async function handleUpdateApi(request, env, ctx) {
             .trim();
 
         if (data.action === "check") {
-            let remoteVer = null;
+            let rel = null;
             try {
-                const res = await fetch(
-                    `https://raw.githubusercontent.com/${repo}/main/version`,
-                );
-                if (res.ok) {
-                    const txt = (await res.text()).trim();
-                    if (txt && txt.length <= 15) remoteVer = txt;
-                }
+                rel = await fetchLatestRelease(repo);
             } catch (e) {}
-            if (!remoteVer) {
+            if (!rel) {
+                // Fall back to the `main` branch version file, then to the
+                // version banner embedded in the built `_worker.js`.
+                let remoteVer = null;
                 try {
                     const res = await fetch(
-                        `https://raw.githubusercontent.com/${repo}/main/_worker.js`,
+                        `https://raw.githubusercontent.com/${repo}/main/version`,
                     );
                     if (res.ok) {
-                        const code = await res.text();
-                        remoteVer = extractVersionFromCode(code);
+                        const txt = (await res.text()).trim();
+                        if (txt && txt.length <= 15) remoteVer = txt;
                     }
                 } catch (e) {}
-            }
-            if (!remoteVer) {
-                return new Response(
-                    JSON.stringify({
-                        success: false,
-                        error: "Could not fetch remote version",
-                    }),
-                    {
-                        status: 502,
-                        headers: { "Content-Type": "application/json" },
-                    },
-                );
-            }
+                if (!remoteVer) {
+                    try {
+                        const res = await fetch(
+                            `https://raw.githubusercontent.com/${repo}/main/_worker.js`,
+                        );
+                        if (res.ok) {
+                            const code = await res.text();
+                            remoteVer = extractVersionFromCode(code);
+                        }
+                    } catch (e) {}
+                }
+                if (!remoteVer) {
+                    return new Response(
+                        JSON.stringify({
+                            success: false,
+                            error: "Could not fetch remote version",
+                        }),
+                        {
+                            status: 502,
+                            headers: { "Content-Type": "application/json" },
+                        },
+                    );
+                }
+                rel = { version: remoteVer };
+}
             const hasCredentials = !!(accountId && apiToken && workerName);
             return new Response(
                 JSON.stringify({
                     success: true,
                     current: CURRENT_VERSION,
-                    latest: remoteVer,
+                    latest: rel.version,
                     updateAvailable:
-                        cmpVersions(CURRENT_VERSION, remoteVer) < 0,
+                        cmpVersions(CURRENT_VERSION, rel.version) < 0,
                     canDeploy: hasCredentials,
                 }),
                 { headers: { "Content-Type": "application/json" } },
@@ -110,18 +120,15 @@ export async function handleUpdateApi(request, env, ctx) {
             }
 
             let finalCodeToDeploy = data.code;
+            let releaseVersion = null;
             if (!finalCodeToDeploy) {
-                try {
-                    const res = await fetch(
-                        `https://raw.githubusercontent.com/${repo}/main/_worker.js`,
-                    );
-                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                    finalCodeToDeploy = await res.text();
-                } catch (e) {
+                const { version: relVersion, code: relCode } =
+                    await fetchLatestWorkerCode(repo);
+                if (!relCode) {
                     return new Response(
                         JSON.stringify({
                             success: false,
-                            error: "Failed to fetch from GitHub: " + e.message,
+                            error: "Failed to fetch from GitHub: no release asset found",
                         }),
                         {
                             status: 502,
@@ -129,10 +136,19 @@ export async function handleUpdateApi(request, env, ctx) {
                         },
                     );
                 }
+                finalCodeToDeploy = relCode;
+                releaseVersion = relVersion;
             }
 
-            const newVersion =
-                extractVersionFromCode(finalCodeToDeploy) || CURRENT_VERSION;
+            // The release tag is the authoritative version. When code is
+            // supplied directly (e.g. linked-panel propagation) the sender
+            // includes the version it deployed; fall back to the version
+            // banner embedded in the code, then to the current one.
+            let newVersion =
+                releaseVersion ||
+                data.version ||
+                extractVersionFromCode(finalCodeToDeploy) ||
+                CURRENT_VERSION;
 
             if (
                 cmpVersions(CURRENT_VERSION, newVersion) >= 0 &&
@@ -206,6 +222,7 @@ export async function handleUpdateApi(request, env, ctx) {
                                             key: p.apiKey,
                                             action: "deploy",
                                             code: finalCodeToDeploy,
+                                            version: newVersion,
                                             force: true
                                         }),
                                         signal: AbortSignal.timeout(15000)

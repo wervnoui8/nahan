@@ -1,0 +1,18 @@
+version: 2
+updates:
+  # Keep GitHub Actions SHA-pinned but automatically bumped to the latest
+  # release. Dependabot rewrites `uses: owner/repo@<sha> # vX.Y.Z` to the
+  # newest release's SHA, so we get supply-chain pinning without stale deps.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # Tag updates (v4 -> v5) require the major-version bump; SHA rewrites
+    # within a major are applied automatically. Raise PRs for majors too.
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5

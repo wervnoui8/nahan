@@ -1,0 +1,45 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build worker bundle
+        run: npm run build
+
+      - name: Check built artifact parses
+        run: node --check _worker.js
+
+      - name: Verify committed _worker.js matches build output
+        run: |
+          if ! git diff --exit-code -- _worker.js; then
+            echo "::error::Committed _worker.js is out of date. Run 'npm run build' and commit the result."
+            exit 1
+          fi
+
+      - name: Upload built artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: nahan-worker
+          path: _worker.js
+          if-no-files-found: error

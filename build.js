@@ -5,10 +5,21 @@
  * Bundles + minifies `src/index.js` into `_worker.js` at the repo root.
  * The output path is required: the worker's auto-update downloads
  * `_worker.js` from the latest GitHub Release.
+ *
+ * The dashboard HTML is *generated* here, not checked in:
+ *   - `src/dashboard/components/Body.jsx` is rendered with
+ *     preact-render-to-string (compiled by esbuild on the fly),
+ *   - the static `src/dashboard/head.html` is prepended,
+ *   - the verbatim runtime `src/dashboard/script.js` is appended in a
+ *     <script> tag (its top-level functions are the globals the inline
+ *     onclick/onchange handlers call).
+ * The assembled page is injected into the bundle with the
+ * `__EMBEDDED.dashboard` define, consumed by `src/core/assets.js`.
  */
 import { build } from "esbuild";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 
@@ -36,6 +47,37 @@ const CURRENT_VERSION = versionMatch ? versionMatch[1] : "0.0.0";
 // Compact banner: keeps the literal `const CURRENT_VERSION = "x.y.z"` text so the
 // regex used by older deployed workers still matches, while staying small.
 const VERSION_BANNER = `/*const CURRENT_VERSION="${CURRENT_VERSION}"*/`;
+
+/* ------------------------------------------------------------------ */
+/* Render the dashboard HTML from JSX                                   */
+/* ------------------------------------------------------------------ */
+
+async function renderDashboardHtml() {
+  const dir = mkdtempSync(path.join(tmpdir(), "nahan-render-"));
+  const outfile = path.join(dir, "render.mjs");
+  try {
+    // Compile the Body component + preact-render-to-string into a single
+    // self-contained ESM file so it can be imported in a plain node process.
+    await build({
+      entryPoints: [path.join(ROOT, "src", "dashboard", "render-entry.jsx")],
+      bundle: true,
+      format: "esm",
+      platform: "node",
+      jsxFactory: "h",
+      jsxFragment: "Fragment",
+      outfile,
+      logLevel: "silent",
+      define: {
+        "__DASHBOARD_DIR": JSON.stringify(path.join(ROOT, "src", "dashboard")),
+      },
+    });
+
+    const { renderDashboard } = await import(outfile + "?t=" + Date.now());
+    return renderDashboard();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* Self-extracting compression                                          */
@@ -143,6 +185,10 @@ export default await (async(s)=>(${moduleExpr}))(${JSON.stringify(payload)});`;
 /* ------------------------------------------------------------------ */
 
 try {
+  const dashboardHtml = await renderDashboardHtml();
+  const dashboardBytes = Buffer.byteLength(dashboardHtml);
+  console.log(`Rendered dashboard HTML: ${dashboardBytes.toLocaleString()} bytes`);
+
   const result = await build({
     entryPoints: [ENTRY],
     bundle: true,
@@ -154,10 +200,14 @@ try {
     logLevel: "warning",
     // cloudflare:sockets is a platform binding; esbuild leaves it external.
     external: ["cloudflare:sockets"],
+    // Inject the rendered dashboard HTML as a build-time constant.
+    define: {
+      "__EMBEDDED.dashboard": JSON.stringify(dashboardHtml),
+    },
     // Prepend a version banner so the minified bundle still exposes the
     // version that update.js parses from downloaded workers.
     banner: { js: VERSION_BANNER },
-    // Inline the static assets (dashboard, subscription page, sing-box and
+    // Inline the remaining static assets (subscription page, sing-box and
     // v2ray templates) so the worker serves them without runtime GitHub
     // fetches. The release tarball ships these files; they are bundled into
     // `_worker.js` here.

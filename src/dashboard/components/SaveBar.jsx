@@ -1,0 +1,19 @@
+import { h, Fragment } from "preact";
+
+export default function SaveBar() {
+  return (
+    <Fragment>
+      {/* Save Bar (Docked to bottom of main content) */}
+      <div class="shrink-0 bg-[var(--color-surface)]  border-t border-slate-200 dark:border-darkborder p-4 flex justify-between md:justify-end items-center z-20 mobile-save-bar">
+        <span id="save-status" class="text-sm font-bold text-slate-500 md:me-4"></span>
+        <button
+          onclick="doSave()"
+          class="native-press px-8 py-3 bg-primary text-white font-bold rounded-xl shadow-lg hover:opacity-90 transition-opacity"
+          data-i18n="save_btn"
+        >
+          Save Config
+        </button>
+      </div>
+    </Fragment>
+  );
+}
